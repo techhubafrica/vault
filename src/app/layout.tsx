@@ -7,6 +7,7 @@ import { SectionTransition } from "@/components/cinematic/SectionTransition";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://vault.techhubafrica.org"),
   title: "SecureVault — Your digital life. Protected in one vault.",
   description:
     "Securely manage passwords, private information and developer secrets with client-side encryption designed to keep your vault under your control.",
