@@ -5,6 +5,7 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { STATIONS, TUNNEL_CARDS, cardSide } from "@/components/cinematic/config";
 import { TUNNEL_MESSAGES } from "@/components/marketing/content";
+import { useSceneActive } from "../kit/context";
 import { range, smooth } from "../kit/math";
 import { COLORS, S, useDisposables } from "../kit/parts";
 import { brushedRoughness, canvasTexture, font, radialTexture, roundRect } from "../kit/textures";
@@ -306,6 +307,7 @@ function solidShape(w: number, h: number, r: number) {
 const world = new THREE.Vector3();
 
 function TunnelCard({ index }: { index: number }) {
+  const { activeRef } = useSceneActive();
   const { geo, mat } = S();
   const C = TUNNEL_CARDS;
   const sx = cardSide(index);
@@ -385,6 +387,7 @@ function TunnelCard({ index }: { index: number }) {
   sheenTex.wrapS = THREE.RepeatWrapping;
 
   useFrame(({ camera, clock }) => {
+    if (!activeRef.current) return;
     // Cards power up as the camera closes on them.
     ref.current?.getWorldPosition(world);
     const near = 1 - smooth(range(camera.position.distanceTo(world), 7, 26));

@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { FOCUS } from "../kit/focus";
 import { backOut, easeInOut, easeOut, lerp, range, stagger } from "../kit/math";
 import { COLORS, KeyModel, Label, S, fadeGroup, fadeable, screenMaterial, useDisposables } from "../kit/parts";
@@ -153,6 +153,7 @@ const SLOTS = [-1.3, 0, 1.3].flatMap((x) => [new THREE.Vector3(x, 1.45, FACE_Z),
 
 export default function DeveloperVault() {
   const { state } = useCine();
+  const { activeRef } = useSceneActive();
   const { geo, mat } = S();
 
   const panels = useMemo(
@@ -196,6 +197,7 @@ export default function DeveloperVault() {
   const tmp = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const d = state.developer;
     const t = clock.elapsedTime;
     const collect = d.collect;

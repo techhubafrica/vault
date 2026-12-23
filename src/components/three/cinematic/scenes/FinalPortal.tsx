@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { backOut, easeOut, lerp, range } from "../kit/math";
 import { COLORS, GlowSprite, S, useDisposables } from "../kit/parts";
 import { CTA_CEIL_Y, CtaRoom } from "./CtaRoom";
@@ -43,6 +43,7 @@ const dummy = new THREE.Object3D();
 
 export default function FinalPortal() {
   const { state, quality } = useCine();
+  const { activeRef } = useSceneActive();
   const { geo, mat } = S();
   const swirlCount = quality.compact ? 350 : 900;
 
@@ -85,6 +86,7 @@ export default function FinalPortal() {
   const halo = useRef<THREE.Sprite>(null);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const c = state.cta;
     const t = clock.elapsedTime;
     const open = easeOut(c.portal);

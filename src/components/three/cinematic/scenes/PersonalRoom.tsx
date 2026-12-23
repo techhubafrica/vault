@@ -4,7 +4,7 @@ import { MeshReflectorMaterial } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { S, useDisposables } from "../kit/parts";
 
 /*
@@ -161,7 +161,8 @@ function paintVideoWall(img: HTMLImageElement) {
 
 export function PersonalRoom() {
   const { state, quality } = useCine();
-  const reflective = !quality.compact && !quality.low;
+  const { active, activeRef } = useSceneActive();
+  const reflective = active && !quality.compact && !quality.low;
 
   const res = useDisposables(() => {
     const photo = new THREE.TextureLoader().load("/visuals/security-center.jpg");
@@ -269,6 +270,7 @@ export function PersonalRoom() {
   const washSide = useRef<THREE.PointLight>(null);
 
   useFrame(() => {
+    if (!activeRef.current) return;
     const room = state.personal.room;
     const sh = room * state.personal.shell;
     if (floorMat.current) {
@@ -331,8 +333,8 @@ export function PersonalRoom() {
         {reflective ? (
           <MeshReflectorMaterial
             ref={floorMat as never}
-            resolution={1024}
-            blur={[140, 36]}
+            resolution={256}
+            blur={[100, 28]}
             mixBlur={0.55}
             mixStrength={9}
             mirror={0.8}

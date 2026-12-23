@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { S, useDisposables } from "../kit/parts";
 import {
   homeWallTexture,
@@ -57,6 +57,7 @@ function tex(t: THREE.Texture, rx: number, ry: number, ox = 0, oy = 0) {
 
 export function ZkRoom({ ledMat }: { ledMat: THREE.Material }) {
   const { state } = useCine();
+  const { activeRef } = useSceneActive();
   const { geo } = S();
   const shell = useRef<THREE.Group>(null);
   const bars = useRef<THREE.InstancedMesh>(null);
@@ -175,6 +176,7 @@ export function ZkRoom({ ledMat }: { ledMat: THREE.Material }) {
   }, []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const z = state.zk;
     const sh = z.room * z.shell;
     const g = shell.current;

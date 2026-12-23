@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { STATIONS } from "@/components/cinematic/config";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { range } from "../kit/math";
 import { COLORS, S, useDisposables } from "../kit/parts";
 import { brushedRoughness, radialTexture, tunnelLiningTextures } from "../kit/textures";
@@ -89,10 +89,11 @@ function placeOnWall(im: THREE.InstancedMesh, i: number, angle: number, radius: 
 
 export default function DigitalTunnel() {
   const { state, quality } = useCine();
+  const { active, activeRef } = useSceneActive();
   const { geo } = S();
-  const particleCount = quality.compact ? 350 : 900;
-  const perStream = quality.compact ? 10 : 18;
-  const reflective = !quality.compact && !quality.low;
+  const particleCount = quality.compact ? 200 : quality.low ? 260 : 450;
+  const perStream = quality.compact ? 8 : 14;
+  const reflective = active && !quality.compact && !quality.low;
 
   const res = useDisposables(() => {
     const flowGeo = new THREE.BufferGeometry();
@@ -109,14 +110,14 @@ export default function DigitalTunnel() {
     flowGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     flowGeo.setAttribute("aSpeed", new THREE.BufferAttribute(speed, 1));
 
-    const { normal, color } = tunnelLiningTextures(quality.compact ? 512 : 1024, quality.compact ? 112 : 224, SEGMENTS, BODY / (SEG_LEN * 2));
+    const { normal, color } = tunnelLiningTextures(512, 112, SEGMENTS, BODY / (SEG_LEN * 2));
     const brushed = brushedRoughness();
 
     return {
       flowGeo,
       flowMat: createFlowMaterial(),
 
-      liningGeo: new THREE.CylinderGeometry(R, R, BODY, quality.compact ? 48 : 96, 1, true),
+      liningGeo: new THREE.CylinderGeometry(R, R, BODY, 48, 1, true),
       liningMat: new THREE.MeshStandardMaterial({
         color: "#a7adb4",
         map: color,
@@ -127,7 +128,7 @@ export default function DigitalTunnel() {
         envMapIntensity: 0.35,
         side: THREE.BackSide,
       }),
-      ribGeo: new THREE.TorusGeometry(R - 0.06, 0.14, 12, quality.compact ? 48 : 96),
+      ribGeo: new THREE.TorusGeometry(R - 0.06, 0.14, 10, 48),
       floorGeo: new THREE.PlaneGeometry(FLOOR_HALF * 2 + 0.2, BODY),
       floorFallbackMat: new THREE.MeshStandardMaterial({ color: "#07090c", roughness: 0.4, metalness: 0.5, envMapIntensity: 0.1 }),
       poolGeo: new THREE.PlaneGeometry(1, 1),
@@ -196,6 +197,7 @@ export default function DigitalTunnel() {
   }, []);
 
   useFrame(({ camera, clock, gl }, dt) => {
+    if (!activeRef.current) return;
     const tn = state.tunnel;
     const t = clock.elapsedTime;
     const speed = Math.min(Math.abs(state.velocity) * 0.006, 18);
@@ -277,8 +279,8 @@ export default function DigitalTunnel() {
       <mesh geometry={res.floorGeo} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, BODY_Z]}>
         {reflective ? (
           <MeshReflectorMaterial
-            resolution={512}
-            blur={[160, 40]}
+            resolution={256}
+            blur={[120, 32]}
             mixBlur={0.7}
             mixStrength={11}
             mirror={1}

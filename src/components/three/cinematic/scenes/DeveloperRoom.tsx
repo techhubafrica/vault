@@ -4,7 +4,7 @@ import { MeshReflectorMaterial } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { easeOut, hash, range } from "../kit/math";
 import { S, useDisposables } from "../kit/parts";
 import {
@@ -77,8 +77,9 @@ const dummy = new THREE.Object3D();
 
 export function DeveloperRoom() {
   const { state, quality } = useCine();
+  const { active, activeRef } = useSceneActive();
   const { geo } = S();
-  const reflective = !quality.compact && !quality.low;
+  const reflective = active && !quality.compact && !quality.low;
 
   const res = useDisposables(() => {
     const floorMap = serverFloorTexture();
@@ -222,6 +223,7 @@ export function DeveloperRoom() {
   }, []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const d = state.developer;
     const t = clock.elapsedTime;
     const room = d.room;
@@ -303,8 +305,8 @@ export function DeveloperRoom() {
           <MeshReflectorMaterial
             ref={floorMat as never}
             map={res.floorMap}
-            resolution={512}
-            blur={[200, 60]}
+            resolution={256}
+            blur={[120, 40]}
             mixBlur={1}
             mixStrength={7}
             mirror={1}

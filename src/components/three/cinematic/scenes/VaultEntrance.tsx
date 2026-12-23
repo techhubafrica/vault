@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { easeInOut, lerp, range, stagger } from "../kit/math";
 import { COLORS, GlowSprite, S, useDisposables } from "../kit/parts";
 import { createBeamMaterial } from "../kit/shaders";
@@ -167,10 +167,11 @@ function drawKeypad(ctx: CanvasRenderingContext2D, w: number, h: number, digits:
 export default function VaultEntrance() {
   const { state, quality } = useCine();
   const { geo } = S();
-  const segs = quality.compact ? 64 : 128;
-  // These textures are generated pixel by pixel on the main thread while the loading screen is up, so their size is the loading time: 512² is a quarter of the work of 1024² and still reads as rock at this distance.
-  const fieldSize = quality.compact ? 256 : 512;
-  const rimSize = 512;
+  const { activeRef } = useSceneActive();
+  const segs = quality.compact || quality.low ? 48 : 80;
+  // Keep procedural rock texture compact so the opening reveal stays fast.
+  const fieldSize = quality.compact || quality.low ? 256 : 384;
+  const rimSize = 256;
 
   const res = useDisposables(() => {
     const brushed = brushedRoughness();
@@ -354,6 +355,7 @@ export default function VaultEntrance() {
   }, []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const v = state.vault;
     const t = clock.elapsedTime;
 

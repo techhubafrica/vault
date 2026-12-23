@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { FOCUS } from "../kit/focus";
 import { backOut, easeInOut, easeOut, hash, lerp, range, stagger } from "../kit/math";
 import { COLORS, Label, S, VaultCore, fadeGroup, screenMaterial, useDisposables } from "../kit/parts";
@@ -42,6 +42,7 @@ const CARD_H = CARD_W * (320 / 512);
 
 export default function PersonalVault() {
   const { state } = useCine();
+  const { activeRef } = useSceneActive();
   const { geo } = S();
 
   const layout = useMemo(() => {
@@ -116,6 +117,7 @@ export default function PersonalVault() {
   const tmp2 = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const p = state.personal;
     const t = clock.elapsedTime;
 

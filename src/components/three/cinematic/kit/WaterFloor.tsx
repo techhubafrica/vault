@@ -4,14 +4,14 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Water } from "three/examples/jsm/objects/Water.js";
-import { useCine } from "./context";
+import { useCine, useSceneActive } from "./context";
 
 /**
  * A tileable water normal map, built once from a sum of sine waves with
  * integer frequencies (so it repeats seamlessly). Long swells carry most of
  * the energy; short ripples add the fine, glittering detail.
  */
-function waterNormalTexture(size = 256) {
+function waterNormalTexture(size = 128) {
   let seed = 7;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
@@ -65,7 +65,7 @@ function waterNormalTexture(size = 256) {
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   tex.colorSpace = THREE.NoColorSpace;
   tex.needsUpdate = true;
   return tex;
@@ -89,10 +89,11 @@ export function WaterFloor({
   renderOrder?: number;
 }) {
   const { quality } = useCine();
-  const res = quality.compact || quality.low ? 384 : 768;
+  const { activeRef } = useSceneActive();
+  const res = quality.compact || quality.low ? 256 : 384;
 
   const { water, normals } = useMemo(() => {
-    const normals = waterNormalTexture(256);
+    const normals = waterNormalTexture(128);
     const water = new Water(new THREE.PlaneGeometry(width, depth), {
       textureWidth: res,
       textureHeight: res,
@@ -121,6 +122,7 @@ export function WaterFloor({
   );
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     water.material.uniforms.time.value = clock.elapsedTime * 0.5;
   });
 

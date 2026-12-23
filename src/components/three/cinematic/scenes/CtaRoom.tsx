@@ -4,7 +4,7 @@ import { MeshReflectorMaterial } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { easeOut } from "../kit/math";
 import { S, useDisposables } from "../kit/parts";
 import { dawnTexture, floorTileTexture, leafTexture, lengthFadeTexture, radialTexture, roomWallTexture, serverCeilingTexture } from "../kit/textures";
@@ -57,8 +57,9 @@ function clone(t: THREE.Texture, rx: number, ry: number, ox = 0, oy = 0) {
 
 export function CtaRoom() {
   const { state, quality } = useCine();
+  const { active, activeRef } = useSceneActive();
   const { geo } = S();
-  const reflective = !quality.compact && !quality.low;
+  const reflective = active && !quality.compact && !quality.low;
 
   const res = useDisposables(() => {
     const wallMap = clone(roomWallTexture(), 1 / 6, 1 / H, 0.3, -CTA_FLOOR_Y / H);
@@ -233,6 +234,7 @@ export function CtaRoom() {
   }, []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const c = state.cta;
     const room = c.room;
     const open = easeOut(c.portal);
@@ -283,8 +285,8 @@ export function CtaRoom() {
           <MeshReflectorMaterial
             ref={floorMat as never}
             map={res.floorMap}
-            resolution={512}
-            blur={[200, 60]}
+            resolution={256}
+            blur={[120, 40]}
             mixBlur={1}
             mixStrength={9}
             mirror={1}

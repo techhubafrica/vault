@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { FOCUS } from "../kit/focus";
 import { backOut, easeInOut, easeOut, hash, lerp, range } from "../kit/math";
 import { COLORS, GlowSprite, KeyModel, Label, S, fadeGroup, screenMaterial, useDisposables } from "../kit/parts";
@@ -81,6 +81,7 @@ function screenTexture() {
 
 export default function ZeroKnowledge() {
   const { state, quality } = useCine();
+  const { activeRef } = useSceneActive();
   const { geo, mat } = S();
   const cols = quality.compact ? 6 : 8;
   const rows = quality.compact ? 4 : 5;
@@ -161,6 +162,7 @@ export default function ZeroKnowledge() {
   }, [count, zoneLine]);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const z = state.zk;
     const t = clock.elapsedTime;
 

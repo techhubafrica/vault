@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { FOCUS } from "../kit/focus";
 import { backOut, easeOut, lerp, range, stagger } from "../kit/math";
 import { COLORS, GlowSprite, Label, S, fadeGroup, screenMaterial, useDisposables } from "../kit/parts";
@@ -28,6 +28,7 @@ const col = new THREE.Color();
 
 export default function SecurityCenter() {
   const { state, quality } = useCine();
+  const { activeRef } = useSceneActive();
   const { geo, mat } = S();
 
   const res = useDisposables(() => {
@@ -100,6 +101,7 @@ export default function SecurityCenter() {
   }, []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const s = state.security;
     const t = clock.elapsedTime;
 

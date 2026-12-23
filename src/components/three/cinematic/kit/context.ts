@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, type RefObject } from "react";
 import type { CinematicState } from "@/components/cinematic/state";
 
 export type Quality = {
@@ -21,8 +21,19 @@ export function useCine(): Cine {
   return v;
 }
 
+type SceneActive = { active: boolean; activeRef: RefObject<boolean> };
+const DEFAULT_ACTIVE: SceneActive = { active: true, activeRef: { current: true } };
+
+export const SceneActiveContext = createContext<SceneActive>(DEFAULT_ACTIVE);
+
+export function useSceneActive(): SceneActive {
+  return useContext(SceneActiveContext);
+}
+
 /** Particle/instance count scaled for the device tier. */
 export function useCount(desktop: number, compactRatio = 0.4) {
   const { quality } = useCine();
-  return quality.compact ? Math.round(desktop * compactRatio) : desktop;
+  if (quality.compact) return Math.round(desktop * compactRatio);
+  if (quality.low) return Math.round(desktop * 0.65);
+  return desktop;
 }

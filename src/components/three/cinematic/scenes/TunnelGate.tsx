@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { easeInOut, hash, range, smooth } from "../kit/math";
 import { COLORS, S, useDisposables } from "../kit/parts";
 import { brushedRoughness, canvasTexture, radialTexture } from "../kit/textures";
@@ -122,6 +122,7 @@ function collarGeometry(radius: number) {
 
 export function TunnelGate({ z, radius }: { z: number; radius: number }) {
   const { state, quality } = useCine();
+  const { activeRef } = useSceneActive();
   const { geo } = S();
   const bolts = 28;
   const embers = quality.compact ? 50 : 130;
@@ -177,6 +178,7 @@ export function TunnelGate({ z, radius }: { z: number; radius: number }) {
   }, []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const t = clock.elapsedTime;
     const tn = state.tunnel;
     const handoff = 1 - smooth(range(state.personal.room, 0, 0.55));

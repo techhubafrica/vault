@@ -18,10 +18,10 @@ ScrollTrigger.config({ ignoreMobileResize: true });
 /** A nav jump shorter than this many screens just scrolls; longer ones get the transition screen. */
 const HOP_SCREENS = 1.2;
 /** Time for the screen to cover the page before the camera jumps (ms). */
-const NAV_COVER_MS = 480;
+const NAV_COVER_MS = 220;
 /** The screen stays up at least this long in total, and at most this long if a scene is slow. */
-const NAV_MIN_MS = 1000;
-const NAV_MAX_MS = 6000;
+const NAV_MIN_MS = 320;
+const NAV_MAX_MS = 4500;
 
 type Options = {
   enabled: boolean;

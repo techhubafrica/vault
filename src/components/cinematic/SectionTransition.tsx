@@ -5,11 +5,11 @@ import { SCENES } from "./config";
 import { useNavState } from "./navTransition";
 
 /** Slices stacked in depth to give each ring real thickness. */
-const SLICES = 7;
-const SLICE_GAP = 1.7;
+const SLICES = 3;
+const SLICE_GAP = 3.2;
 
 /** Dust drifting through the overhead light; fixed values so server and client agree. */
-const MOTES = Array.from({ length: 16 }, (_, i) => ({
+const MOTES = Array.from({ length: 8 }, (_, i) => ({
   left: 8 + ((i * 53) % 84),
   size: 1 + (i % 3),
   delay: -((i * 1.7) % 9),

@@ -13,10 +13,18 @@ export function disposeTextureCache() {
   cache.clear();
 }
 
+let sansFontCache: string | null = null;
+let monoFontCache: string | null = null;
+
 function fontFamily(mono = false) {
   if (typeof document === "undefined") return mono ? "monospace" : "sans-serif";
+  if (mono && monoFontCache) return monoFontCache;
+  if (!mono && sansFontCache) return sansFontCache;
   const v = getComputedStyle(document.documentElement).getPropertyValue(mono ? "--font-geist-mono" : "--font-geist-sans").trim();
-  return `${v ? `${v}, ` : ""}${mono ? "ui-monospace, monospace" : "ui-sans-serif, system-ui, sans-serif"}`;
+  const out = `${v ? `${v}, ` : ""}${mono ? "ui-monospace, monospace" : "ui-sans-serif, system-ui, sans-serif"}`;
+  if (mono) monoFontCache = out;
+  else sansFontCache = out;
+  return out;
 }
 
 export const font = (size: number, weight = 500, mono = false) => `${weight} ${size}px ${fontFamily(mono)}`;
@@ -66,8 +74,8 @@ let brushedMap: THREE.CanvasTexture | null = null;
  */
 export function brushedRoughness() {
   if (brushedMap) return brushedMap;
-  const w = 512;
-  const h = 512;
+  const w = 256;
+  const h = 256;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -375,7 +383,7 @@ function rockField(size: number) {
 function tiledRock(tex: THREE.CanvasTexture, repeat: number, data = false) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   if (data) tex.colorSpace = THREE.NoColorSpace;
   return tex;
 }
@@ -462,7 +470,7 @@ export function rimLightTexture(size: number, half: number, inner: number, tileW
  * RingGeometry). Dark machined steel with etched tick marks and numerals.
  */
 export function dialRingTexture(key: string, ratio: number, divisions: number, numberEvery: number) {
-  return canvasTexture(`dial-ring:${key}`, 1024, 1024, (ctx, w) => {
+  return canvasTexture(`dial-ring:${key}`, 512, 512, (ctx, w) => {
     const c = w / 2;
     const R = c;
     const r0 = R * ratio;
@@ -762,7 +770,7 @@ export function tunnelLiningTextures(w: number, h: number, segments: number, rep
 
 /** Dark honed stone tiles with fine seams and mottling; tile once per `repeat` unit. */
 export function floorTileTexture() {
-  const tex = canvasTexture("room-floor-tiles", 1024, 1024, (ctx, w, h) => {
+  const tex = canvasTexture("room-floor-tiles", 512, 512, (ctx, w, h) => {
     const img = ctx.createImageData(w, h);
     const rnd = seeded(77);
     const field = new Float32Array(w * h);
@@ -810,7 +818,7 @@ export function floorTileTexture() {
     ctx.putImageData(img, 0, 0);
   });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -936,7 +944,7 @@ export function roomWallTexture() {
  * wide; `cx`/`cy` (0-1) place the safe within it.
  */
 export function roomCeilingTexture(span: number, cx: number, cy: number) {
-  return canvasTexture("room-ceiling", 1024, 1024, (ctx, w, h) => {
+  return canvasTexture("room-ceiling", 512, 512, (ctx, w, h) => {
     const mid = w / 2;
     const u = w / span;
     const bg = ctx.createRadialGradient(mid, mid, 0, mid, mid, mid);
@@ -1309,7 +1317,7 @@ export function shaftTexture() {
 
 /** Holographic floor halo: concentric rings, dashes, tick marks and a radar sweep. */
 export function haloTexture() {
-  return canvasTexture("holo-halo", 1024, 1024, (ctx, w, h) => {
+  return canvasTexture("holo-halo", 512, 512, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     const c = w / 2;
     const R = c; // 1 = plane half-size
@@ -1368,7 +1376,7 @@ export function haloTexture() {
  * `inner` is the hole radius as a fraction of the outer radius.
  */
 export function boardTableTexture(inner: number) {
-  return canvasTexture("board-table", 1024, 1024, (ctx, w, h) => {
+  return canvasTexture("board-table", 512, 512, (ctx, w, h) => {
     const rnd = seeded(515);
     const c = w / 2;
     ctx.fillStyle = "#24160e";
@@ -1427,7 +1435,7 @@ export function boardTableTexture(inner: number) {
 
 /** Night city seen through the boardroom's windows (wraps 360°, horizon near 62% down). */
 export function nightCityTexture() {
-  const tex = canvasTexture("night-city", 2048, 512, (ctx, w, h) => {
+  const tex = canvasTexture("night-city", 1024, 512, (ctx, w, h) => {
     const rnd = seeded(2024);
     const hz = h * 0.62;
     const sky = ctx.createLinearGradient(0, 0, 0, hz);

@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { FOCUS } from "../kit/focus";
 import { backOut, easeOut, range, stagger } from "../kit/math";
 import { COLORS, GlowSprite, Label, S, VaultCore, fadeGroup, fadeable, useDisposables } from "../kit/parts";
@@ -32,6 +32,7 @@ const arc = (a: THREE.Vector3, b: THREE.Vector3, lift: number) =>
 
 export default function SharedVault() {
   const { state } = useCine();
+  const { activeRef } = useSceneActive();
   const { geo, mat } = S();
 
   const nodePos = useMemo(() => NODES.map((n) => new THREE.Vector3(...n.pos)), []);
@@ -76,6 +77,7 @@ export default function SharedVault() {
   const permCol = useMemo(() => NODES.map((n) => new THREE.Color(n.color)), []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const s = state.shared;
     const t = clock.elapsedTime;
 

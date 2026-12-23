@@ -30,16 +30,16 @@ const set = (next: Partial<NavState>) => {
   listeners.forEach((l) => l());
 };
 
-/** First load: the screen stays up at least this long (ms since navigation), so it never flashes by. */
-const BOOT_MIN_MS = 900;
-const BOOT_MIN_REDUCED_MS = 400;
+/** First load: keep the reveal crisp so visitors enter the experience promptly. */
+const BOOT_MIN_MS = 260;
+const BOOT_MIN_REDUCED_MS = 120;
 /** A refresh gets the quick spinner screen, so it needs less time to read as intentional. */
-const BOOT_MIN_RELOAD_MS = 500;
+const BOOT_MIN_RELOAD_MS = 150;
 /** Never keep a visitor waiting longer than this, whatever is still loading. */
-const BOOT_MAX_MS = 8000;
+const BOOT_MAX_MS = 5000;
 /** Length of the reveal animations (see .nt-* and .nv-* in globals.css). */
-export const REVEAL_MS = 850;
-export const NAV_REVEAL_MS = 500;
+export const REVEAL_MS = 450;
+export const NAV_REVEAL_MS = 300;
 
 let bootFinishing = false;
 

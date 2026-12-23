@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { FOCUS } from "../kit/focus";
 import { easeOut, stagger } from "../kit/math";
 import { useDisposables } from "../kit/parts";
@@ -22,6 +22,7 @@ const BASE_H = 0.14;
 
 export default function HealthChart({ position, rotation, scale = 1 }: { position: [number, number, number]; rotation?: [number, number, number]; scale?: number }) {
   const { state } = useCine();
+  const { activeRef } = useSceneActive();
   const root = useRef<THREE.Group>(null);
   const bars = useRef<(THREE.Mesh | null)[]>([]);
   const caps = useRef<(THREE.Mesh | null)[]>([]);
@@ -94,6 +95,7 @@ export default function HealthChart({ position, rotation, scale = 1 }: { positio
   });
 
   useFrame(() => {
+    if (!activeRef.current) return;
     const hv = state.security.health;
     const g = root.current;
     if (!g) return;

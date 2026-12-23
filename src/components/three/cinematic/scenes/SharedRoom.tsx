@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { S, useDisposables } from "../kit/parts";
 import { beamTexture, boardTableTexture, brushedRoughness, floorTileTexture, nightCityTexture, radialTexture } from "../kit/textures";
 
@@ -44,8 +44,9 @@ function tableEdge() {
 
 export function SharedRoom() {
   const { state, quality } = useCine();
+  const { active, activeRef } = useSceneActive();
   const { geo } = S();
-  const reflective = !quality.compact && !quality.low;
+  const reflective = active && !quality.compact && !quality.low;
 
   const res = useDisposables(() => {
     const floorMap = floorTileTexture();
@@ -150,6 +151,7 @@ export function SharedRoom() {
   }, []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const s = state.shared;
     const t = clock.elapsedTime;
     const room = s.room;
@@ -183,8 +185,8 @@ export function SharedRoom() {
           <MeshReflectorMaterial
             ref={floorMat as never}
             map={res.floorMap}
-            resolution={512}
-            blur={[200, 60]}
+            resolution={256}
+            blur={[120, 40]}
             mixBlur={1}
             mixStrength={8}
             mirror={1}

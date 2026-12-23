@@ -76,7 +76,7 @@ export function Portrait({
 }) {
   const photo = PHOTOS[name];
   if (photo) {
-    return <img src={photo} alt="" className={`${className} ${rounded} object-cover`} />;
+    return <img src={photo} alt="" loading="lazy" decoding="async" className={`${className} ${rounded} object-cover`} />;
   }
   const face = FACES[name] ?? fallback(name);
   const id = `p-${hashName(name).toString(36)}`;

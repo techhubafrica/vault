@@ -28,7 +28,9 @@ type Props = {
 export default function Scene3D({ children, camera, onReady, bloom = true, fade = false, className }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
-  const [dpr, setDpr] = useState(1.5);
+  const [tabVisible, setTabVisible] = useState(true);
+  const maxDpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 1.25);
+  const [dpr, setDpr] = useState(maxDpr);
   const [lowPower, setLowPower] = useState(false);
 
   useEffect(() => {
@@ -38,7 +40,12 @@ export default function Scene3D({ children, camera, onReady, bloom = true, fade 
       rootMargin: "120px",
     });
     io.observe(el);
-    return () => io.disconnect();
+    const onVis = () => setTabVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
 
   return (
@@ -56,7 +63,7 @@ export default function Scene3D({ children, camera, onReady, bloom = true, fade 
       }
     >
       <Canvas
-        frameloop={visible ? "always" : "never"}
+        frameloop={visible && tabVisible ? "always" : "never"}
         dpr={dpr}
         camera={{ position: camera?.position ?? [0, 0, 8], fov: camera?.fov ?? 40 }}
         gl={{ antialias: !lowPower, alpha: true, powerPreference: "high-performance" }}
@@ -67,7 +74,9 @@ export default function Scene3D({ children, camera, onReady, bloom = true, fade 
             setDpr(1);
             setLowPower(true);
           }}
-          onIncline={() => setDpr(1.5)}
+          onIncline={() => {
+            if (!lowPower) setDpr(maxDpr);
+          }}
         />
         <Environment resolution={128} frames={1}>
           <Lightformer form="rect" intensity={2.2} color="#e4c48a" position={[-5, 2, 3]} scale={[6, 3, 1]} />
@@ -79,7 +88,7 @@ export default function Scene3D({ children, camera, onReady, bloom = true, fade 
         {children}
         {bloom && !lowPower && (
           <EffectComposer multisampling={0}>
-            <Bloom mipmapBlur radius={0.55} intensity={0.62} luminanceThreshold={0.82} luminanceSmoothing={0.2} />
+            <Bloom mipmapBlur levels={4} radius={0.5} intensity={0.62} luminanceThreshold={0.82} luminanceSmoothing={0.2} />
           </EffectComposer>
         )}
       </Canvas>

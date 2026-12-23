@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { useCine } from "../kit/context";
+import { useCine, useSceneActive } from "../kit/context";
 import { FOCUS } from "../kit/focus";
 import { S, useDisposables } from "../kit/parts";
 import { corridorCeilTexture, corridorFloorTexture, corridorWallTexture, doorSignTexture, floorTileTexture, radialTexture, serverCeilingTexture, shaftTexture, socScreenTexture, socWallTexture } from "../kit/textures";
@@ -118,8 +118,9 @@ function useResources() {
 
 export function SecurityRoom() {
   const { state, quality } = useCine();
+  const { active, activeRef } = useSceneActive();
   const { geo } = S();
-  const reflective = !quality.compact && !quality.low;
+  const reflective = active && !quality.compact && !quality.low;
   const res = useResources();
 
   const core = useDisposables(() => {
@@ -240,6 +241,7 @@ export function SecurityRoom() {
   }, []);
 
   useFrame(({ clock }) => {
+    if (!activeRef.current) return;
     const s = state.security;
     const t = clock.elapsedTime;
     const room = s.room;
@@ -268,8 +270,8 @@ export function SecurityRoom() {
           <MeshReflectorMaterial
             ref={floorMat as never}
             map={core.floorMap}
-            resolution={512}
-            blur={[200, 60]}
+            resolution={256}
+            blur={[120, 40]}
             mixBlur={1}
             mixStrength={8}
             mirror={1}

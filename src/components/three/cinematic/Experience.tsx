@@ -11,7 +11,7 @@ import { navStore } from "@/components/cinematic/navTransition";
 import type { CinematicState } from "@/components/cinematic/state";
 import { Atmosphere } from "./Atmosphere";
 import { CameraRig } from "./CameraRig";
-import { CineContext, type Quality, useCine } from "./kit/context";
+import { CineContext, SceneActiveContext, type Quality, useCine } from "./kit/context";
 import { Dust, disposeShared } from "./kit/parts";
 import { disposeTextureCache } from "./kit/textures";
 import VaultEntrance from "./scenes/VaultEntrance";
@@ -34,22 +34,36 @@ const PRELOAD = 1.6;
 /** Each mounted scene's group, so its shaders can be compiled before the camera gets there. */
 const shells = new Map<SceneId, THREE.Group>();
 
-/** Positions a scene at its station and skips rendering it outside its window. */
+/** Positions a scene at its station, skips rendering it outside its window, and exposes active state so off-screen scenes skip useFrame and reflectors. */
 function SceneShell({ id, children }: { id: SceneId; children: React.ReactNode }) {
   const { state } = useCine();
   const ref = useRef<THREE.Group>(null);
   const win = SCENES.find((s) => s.id === id)!.visible;
+  const initial = state.time >= win[0] && state.time <= win[1];
+  const activeRef = useRef(initial);
+  const [active, setActive] = useState(initial);
+  const ctx = useMemo(() => ({ active, activeRef }), [active]);
+
   useEffect(() => {
     if (ref.current) shells.set(id, ref.current);
     return () => void shells.delete(id);
   }, [id]);
+
   useFrame(() => {
-    if (ref.current) ref.current.visible = state.time >= win[0] && state.time <= win[1];
+    const vis = state.time >= win[0] && state.time <= win[1];
+    if (ref.current) ref.current.visible = vis;
+    if (activeRef.current !== vis) {
+      activeRef.current = vis;
+      setActive(vis);
+    }
   });
+
   return (
-    <group ref={ref} position={STATIONS[id]}>
-      {children}
-    </group>
+    <SceneActiveContext.Provider value={ctx}>
+      <group ref={ref} position={STATIONS[id]} visible={initial}>
+        {children}
+      </group>
+    </SceneActiveContext.Provider>
   );
 }
 
@@ -64,25 +78,33 @@ function LoadedMark({ id, loaded }: { id: SceneId; loaded: Set<SceneId> }) {
 /** The visitor has stopped scrolling: the moment to do background work. */
 const isCalm = (state: { velocity: number }) => Math.abs(state.velocity) < 5;
 /** Pause between scenes mounted in the background (ms). */
-const WARM_INTERVAL = 1400;
+const WARM_INTERVAL = 1800;
 
 /**
- * Progressive mounting: scenes mount once the journey approaches them and then
- * stay mounted. Once the first reveal is over and the visitor is idle, the rest
- * are mounted too, one at a time, and their shaders compiled without blocking, so
- * a jump from the nav lands on a scene that is already prepared instead of
- * stalling while it loads.
+ * Progressive mounting: only the opening scene mounts initially so first paint
+ * is fast; subsequent scenes mount ahead of the camera or one at a time while
+ * the visitor is idle, with off-screen reflectors and animations paused.
  */
 function SceneGate({ loaded, ready }: { loaded: Set<SceneId>; ready: React.RefObject<boolean> }) {
   const { state, quality } = useCine();
   const { gl, scene, camera } = useThree();
-  const [mounted, setMounted] = useState<ReadonlySet<SceneId>>(() => new Set<SceneId>(["vault", "tunnel"]));
+  const [mounted, setMounted] = useState<ReadonlySet<SceneId>>(() => new Set<SceneId>(["vault"]));
   const mountedRef = useRef(mounted);
   const compiled = useRef(new Set<SceneId>());
 
   useEffect(() => {
     if (quality.low) return;
     let timer = 0;
+    let idle = 0;
+    const schedule = (fn: () => void, delay: number) => {
+      timer = window.setTimeout(() => {
+        if ("requestIdleCallback" in window) {
+          idle = window.requestIdleCallback(fn, { timeout: 1200 });
+        } else {
+          fn();
+        }
+      }, delay);
+    };
     const step = () => {
       const waiting = !ready.current || navStore.get().phase !== "idle" || focusStore.get() !== null || !isCalm(state);
       const next = waiting
@@ -93,10 +115,13 @@ function SceneGate({ loaded, ready }: { loaded: Set<SceneId>; ready: React.RefOb
         mountedRef.current = set;
         setMounted(set);
       }
-      if (waiting || next) timer = window.setTimeout(step, next ? WARM_INTERVAL : 600);
+      if (waiting || next) schedule(step, next ? WARM_INTERVAL : 800);
     };
-    timer = window.setTimeout(step, 1500);
-    return () => clearTimeout(timer);
+    schedule(step, 1800);
+    return () => {
+      clearTimeout(timer);
+      if (idle && "cancelIdleCallback" in window) window.cancelIdleCallback(idle);
+    };
   }, [quality.low, state]);
 
   useFrame(() => {
@@ -174,6 +199,12 @@ function ReadySignal({ onReady, loaded }: { onReady: () => void; loaded: Set<Sce
   return null;
 }
 
+function detectConstrainedHardware() {
+  if (typeof navigator === "undefined") return false;
+  const n = navigator as Navigator & { deviceMemory?: number };
+  return (n.hardwareConcurrency > 0 && n.hardwareConcurrency <= 4) || (n.deviceMemory !== undefined && n.deviceMemory <= 4);
+}
+
 export default function Experience({
   state,
   compact,
@@ -187,8 +218,10 @@ export default function Experience({
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
-  const [low, setLow] = useState(false);
-  const [dpr, setDpr] = useState(compact ? 1.25 : 1.5);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [low, setLow] = useState(() => detectConstrainedHardware());
+  const maxDpr = compact ? 1 : Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 1.25);
+  const [dpr, setDpr] = useState(() => (detectConstrainedHardware() ? 1 : maxDpr));
   const quality = useMemo<Quality>(() => ({ compact, low, finePointer }), [compact, low, finePointer]);
   const ctx = useMemo(() => ({ state, quality }), [state, quality]);
   const loaded = useMemo(() => new Set<SceneId>(), []);
@@ -199,13 +232,18 @@ export default function Experience({
     onReady();
   };
 
-  // Stop rendering once the journey has scrolled away (footer).
+  // Stop rendering once the journey has scrolled away (footer) or when the tab is hidden.
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
     const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
     io.observe(el);
-    return () => io.disconnect();
+    const onVis = () => setTabVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
 
   useEffect(
@@ -217,11 +255,12 @@ export default function Experience({
   );
 
   const post = !compact && !low;
+  const running = onScreen && tabVisible;
 
   return (
     <div ref={wrap} className="absolute inset-0" aria-hidden="true">
       <Canvas
-        frameloop={onScreen ? "always" : "never"}
+        frameloop={running ? "always" : "never"}
         dpr={dpr}
         camera={{ position: [state.cam.x, state.cam.y, state.cam.z], fov: state.cam.fov, near: 0.1, far: 140 }}
         gl={{
@@ -240,8 +279,10 @@ export default function Experience({
             setLow(true);
             setDpr(1);
           }}
-          onIncline={() => setDpr(compact ? 1.25 : 1.5)}
-          flipflops={3}
+          onIncline={() => {
+            if (!low) setDpr(maxDpr);
+          }}
+          flipflops={2}
           onFallback={() => {
             setLow(true);
             setDpr(1);
@@ -249,7 +290,7 @@ export default function Experience({
         />
         <CineContext.Provider value={ctx}>
           {/* Warm studio: an overhead softbox, a brass key, and a low amber fill, so steel reads as vault metal. */}
-          <Environment resolution={256} frames={1}>
+          <Environment resolution={128} frames={1}>
             <Lightformer form="rect" intensity={1.5} color="#fff6e8" position={[0, 6, 3]} scale={[10, 3, 1]} />
             <Lightformer form="rect" intensity={0.95} color="#f3e6d4" position={[-6, 1, 3]} scale={[3, 7, 1]} />
             <Lightformer form="rect" intensity={0.55} color="#c4a574" position={[6, 0, 1]} scale={[3, 6, 1]} />
@@ -259,16 +300,16 @@ export default function Experience({
           </Environment>
           <Atmosphere />
           <CameraRig />
-          <Dust count={compact ? 260 : 700} />
+          <Dust count={compact ? 140 : low ? 180 : 320} />
           <SceneGate loaded={loaded} ready={ready} />
           <ReadySignal onReady={onFirstFrame} loaded={loaded} />
         </CineContext.Provider>
         {post && (
           <EffectComposer multisampling={0}>
-            <Bloom mipmapBlur radius={0.55} intensity={0.48} luminanceThreshold={0.86} luminanceSmoothing={0.2} />
+            <Bloom mipmapBlur levels={4} radius={0.5} intensity={0.48} luminanceThreshold={0.86} luminanceSmoothing={0.2} />
             <Vignette offset={0.22} darkness={0.62} />
             {/* Fine grain, as on a photographed or filmed image: removes the banding and "digital" flatness of gradients. */}
-            <Noise premultiply opacity={0.045} />
+            <Noise premultiply opacity={0.04} />
           </EffectComposer>
         )}
       </Canvas>
