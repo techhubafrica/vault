@@ -152,8 +152,10 @@ export function AdminApp() {
   const [notice, setNotice] = useState(true);
   const [flash, setFlash] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [dbSynced, setDbSynced] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const current = readOperatorSession();
     if (!current) {
       router.replace("/admin/sign-in");
@@ -162,6 +164,19 @@ export function AdminApp() {
     setOperator(current);
     setData(loadAdmin());
     setSection(readSection());
+
+    fetch("/api/admin/state")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { state?: AdminState } | null) => {
+        if (!active || !payload?.state) return;
+        setData(payload.state);
+        saveAdmin(payload.state);
+        setDbSynced(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   useEffect(() => {
@@ -195,6 +210,15 @@ export function AdminApp() {
     setData(next);
     setFlash(message);
     setPending(null);
+    void fetch("/api/admin/state", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(next),
+    })
+      .then((res) => {
+        if (res.ok) setDbSynced(true);
+      })
+      .catch(() => {});
   }
 
   function go(id: SectionId, itemId?: string, nextQuery = "", nextFilter?: string) {
@@ -216,6 +240,7 @@ export function AdminApp() {
 
   function lockConsole() {
     clearOperatorSession();
+    void fetch("/api/admin/auth", { method: "DELETE" }).catch(() => {});
     router.push("/admin/sign-in");
   }
 
@@ -263,6 +288,12 @@ export function AdminApp() {
               <p className="truncate text-sm font-medium">{current.label}</p>
               <p className="truncate text-xs text-muted">Platform console · {operator.email}</p>
             </div>
+            {dbSynced && (
+              <span className="hidden items-center gap-2 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-success lg:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-success vx-live-jade" />
+                PostgreSQL
+              </span>
+            )}
             <Link href="/vault" className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-soft hover:text-ink">
               <span className="hidden sm:inline">Open vault</span>
               <span className="sm:hidden">Vault</span>

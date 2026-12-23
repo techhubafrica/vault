@@ -225,7 +225,7 @@ body::before {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: none;
+  animation: metal-sheen 9s ease-in-out infinite;
 }
 
 /* Cast-brass actions. Dark type sits on the metal so the label stays readable. */
@@ -1393,12 +1393,36 @@ html[data-app] .nv {
 .vx-live {
   animation: vx-live 1.8s ease-out infinite;
 }
+.vx-live-jade {
+  animation: vx-live-jade 2.2s ease-out infinite;
+}
 @keyframes vx-live {
   0% {
     box-shadow: 0 0 0 0 rgb(228 196 138 / 0.55);
   }
   100% {
     box-shadow: 0 0 0 8px rgb(228 196 138 / 0);
+  }
+}
+@keyframes vx-live-jade {
+  0% {
+    box-shadow: 0 0 0 0 rgb(124 195 160 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 7px rgb(124 195 160 / 0);
+  }
+}
+.vx-panel-in {
+  animation: vx-panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes vx-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 .vx-draw {

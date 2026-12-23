@@ -122,9 +122,12 @@ export function VaultApp() {
   const [handoffItem, setHandoffItem] = useState<VaultItem | null>(null);
   const [revokeNote, setRevokeNote] = useState<string | null>(null);
   const [facet, setFacet] = useState("All");
+  const [dbSynced, setDbSynced] = useState(false);
+  const [dbItems, setDbItems] = useState<VaultItem[] | null>(null);
   const files = useVaultFiles();
 
   useEffect(() => {
+    let active = true;
     const current = readSession();
     if (!current) {
       router.replace("/sign-in");
@@ -137,6 +140,36 @@ export function VaultApp() {
     setTravel(Boolean(readTravelSeal()));
     setActivity(readActivity());
     setUnlocked(vaultUnlocked());
+
+    fetch("/api/vault/state")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          payload: {
+            items?: VaultItem[];
+            trash?: VaultItem[];
+            travel?: boolean;
+            activity?: ActivityLine[];
+            handoffs?: Handoff[];
+          } | null,
+        ) => {
+          if (!active || !payload) return;
+          if (Array.isArray(payload.items)) {
+            const clean = payload.items.map(stripCardSecrets);
+            setDbItems(clean);
+            if (clean.length > 0) setSelectedId((prev) => (prev && clean.some((i) => i.id === prev) ? prev : clean[0].id));
+          }
+          if (Array.isArray(payload.trash)) setTrash(payload.trash.map(stripCardSecrets));
+          if (typeof payload.travel === "boolean") setTravel(payload.travel);
+          if (Array.isArray(payload.activity)) setActivity(payload.activity);
+          if (Array.isArray(payload.handoffs)) setHandoffs(payload.handoffs);
+          setDbSynced(true);
+        },
+      )
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   useEffect(() => {
@@ -157,7 +190,8 @@ export function VaultApp() {
   }, [adding]);
 
   const allItems = useMemo(() => {
-    const live = [...extras, ...SAMPLE.filter((item) => !gone.includes(item.id))]
+    const base = dbItems !== null ? dbItems : [...extras, ...SAMPLE.filter((item) => !gone.includes(item.id))];
+    const live = base
       .map(stripCardSecrets)
       .filter((item) => !trash.some((entry) => entry.id === item.id))
       .filter((item) => !(travel && isTravelHeld(item)))
@@ -166,7 +200,7 @@ export function VaultApp() {
         favorite: item.id in fav ? fav[item.id] : !!item.favorite,
       }));
     return withHealth(live);
-  }, [extras, fav, gone, trash, travel]);
+  }, [dbItems, extras, fav, gone, trash, travel]);
 
   const witness = useMemo<WitnessLine[]>(
     () =>
@@ -265,11 +299,27 @@ export function VaultApp() {
   }
 
   function toggleFav(item: VaultItem) {
-    setFav((current) => ({ ...current, [item.id]: !item.favorite }));
+    const nextFav = !item.favorite;
+    setFav((current) => ({ ...current, [item.id]: nextFav }));
+    if (dbItems !== null) {
+      setDbItems((current) => (current ? current.map((e) => (e.id === item.id ? { ...e, favorite: nextFav } : e)) : current));
+    }
+    void fetch(`/api/vault/items/${encodeURIComponent(item.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ favorite: nextFav }),
+    }).catch(() => {});
   }
 
   function note(kind: ActivityLine["kind"], title: string, label: string, itemId?: string) {
+    const id = crypto.randomUUID();
+    const at = Date.now();
     setActivity((lines) => pushActivity(lines, { kind, title, label, who: signer, itemId }));
+    void fetch("/api/vault/activity", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, itemId, title, label, who: signer, kind, at }),
+    }).catch(() => {});
   }
 
   function revealField(item: VaultItem, label: string, key: string) {
@@ -281,10 +331,16 @@ export function VaultApp() {
 
   function sealHandoff(to: string, window: string) {
     if (!handoffItem) return;
+    const id = crypto.randomUUID();
     setHandoffs((current) => [
-      { id: crypto.randomUUID(), itemId: handoffItem.id, title: handoffItem.title, to, window, revoked: false },
+      { id, itemId: handoffItem.id, title: handoffItem.title, to, window, revoked: false },
       ...current,
     ]);
+    void fetch("/api/vault/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handoffCreate: { id, itemId: handoffItem.id, title: handoffItem.title, to, window } }),
+    }).catch(() => {});
     note("share", handoffItem.title, `with ${to}`, handoffItem.id);
     setHandoffItem(null);
   }
@@ -292,6 +348,11 @@ export function VaultApp() {
   function revokeHandoff(id: string) {
     const entry = handoffs.find((row) => row.id === id);
     setHandoffs((current) => current.map((row) => (row.id === id ? { ...row, revoked: true } : row)));
+    void fetch("/api/vault/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handoffRevokeId: id }),
+    }).catch(() => {});
     if (entry) {
       note("revoke", entry.title, `share with ${entry.to}`, entry.itemId);
       setRevokeNote(`Access for ${entry.to} is revoked. They may already have seen or copied ${entry.title}. Change that password.`);
@@ -321,10 +382,16 @@ export function VaultApp() {
   function lock() {
     sleepLock();
     clearSession();
+    void fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
     router.push("/sign-in");
   }
 
   function setTravelMode(on: boolean) {
+    void fetch("/api/vault/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ travel: on }),
+    }).catch(() => {});
     if (on) {
       const held = extras.filter(isTravelHeld);
       writeTravelSeal(JSON.stringify(held));
@@ -355,6 +422,9 @@ export function VaultApp() {
     const nextTrash = [{ ...item, deleted: true }, ...trash.filter((entry) => entry.id !== item.id)];
     setTrash(nextTrash);
     writeTrash(nextTrash);
+    if (dbItems !== null) {
+      setDbItems((current) => (current ? current.filter((entry) => entry.id !== item.id) : current));
+    }
     if (extras.some((entry) => entry.id === item.id)) {
       const next = extras.filter((entry) => entry.id !== item.id);
       setExtras(next);
@@ -364,6 +434,11 @@ export function VaultApp() {
       setGone(nextGone);
       writeGoneSample(nextGone);
     }
+    void fetch(`/api/vault/items/${encodeURIComponent(item.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deleted: true }),
+    }).catch(() => {});
     note("trash", item.title, "record", item.id);
   }
 
@@ -371,6 +446,9 @@ export function VaultApp() {
     const nextTrash = trash.filter((entry) => entry.id !== item.id);
     setTrash(nextTrash);
     writeTrash(nextTrash);
+    if (dbItems !== null) {
+      setDbItems((current) => (current ? [{ ...item, deleted: false }, ...current.filter((e) => e.id !== item.id)] : current));
+    }
     if (SAMPLE.some((entry) => entry.id === item.id)) {
       const nextGone = gone.filter((id) => id !== item.id);
       setGone(nextGone);
@@ -380,6 +458,11 @@ export function VaultApp() {
       setExtras(next);
       writeExtraItems(next);
     }
+    void fetch(`/api/vault/items/${encodeURIComponent(item.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deleted: false }),
+    }).catch(() => {});
     note("restore", item.title, "record", item.id);
   }
 
@@ -387,12 +470,21 @@ export function VaultApp() {
     const nextTrash = trash.filter((entry) => entry.id !== item.id);
     setTrash(nextTrash);
     writeTrash(nextTrash);
+    void fetch(`/api/vault/items/${encodeURIComponent(item.id)}`, { method: "DELETE" }).catch(() => {});
   }
 
   function addItem(item: VaultItem) {
     const next = [item, ...extras];
     setExtras(next);
     writeExtraItems(next);
+    if (dbItems !== null) {
+      setDbItems((current) => (current ? [item, ...current] : [item]));
+    }
+    void fetch("/api/vault/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(item),
+    }).catch(() => {});
     setSelectedId(item.id);
     setAdding(false);
     setMobileDetail(true);
@@ -430,6 +522,12 @@ export function VaultApp() {
               <p className="truncate text-sm font-medium">{currentSection.label}</p>
               <p className="truncate text-xs text-muted">{ORG.name} · {session.email}</p>
             </div>
+            {dbSynced && (
+              <span className="hidden items-center gap-2 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-success lg:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-success vx-live-jade" />
+                Synced
+              </span>
+            )}
             <button
               type="button"
               aria-pressed={travel}

@@ -25,28 +25,40 @@ export function RecoveryForm() {
       setError("Enter the email on your account.");
       return;
     }
-    if (trimmed !== TEST_LOGIN.email) {
-      setError("This preview recovery page works with the preview account.");
-      return;
-    }
     setBusy(true);
     try {
-      if (!readEnvelope()) await ensureVault(TEST_LOGIN.password, TEST_LOGIN.recovery);
-      const opened = await unlockWithRecovery(recovery);
-      if (!opened) {
-        setError("That recovery key could not unlock this vault.");
+      const res = await fetch("/api/auth/recovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed, recovery, mode }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        session?: { name: string; email: string } | null;
+      };
+      if (!res.ok || !payload.ok) {
+        setError(payload.error ?? "That recovery key could not unlock this vault.");
         setBusy(false);
         return;
+      }
+      if (!readEnvelope() && trimmed === TEST_LOGIN.email) {
+        await ensureVault(TEST_LOGIN.password, TEST_LOGIN.recovery);
+      } else {
+        await unlockWithRecovery(recovery).catch(() => false);
       }
       if (mode === "drill") {
-        setResult("The recovery key unlocked the vault. Nothing was changed.");
+        setResult("The recovery key verified against your vault record. Nothing was changed.");
         setBusy(false);
         return;
       }
-      writeSession({ name: nameFromEmail(trimmed), email: trimmed });
+      writeSession(
+        { name: payload.session?.name ?? nameFromEmail(trimmed), email: payload.session?.email ?? trimmed },
+        true,
+      );
       router.push("/vault");
     } catch {
-      setError("The recovery key could not be checked in this browser.");
+      setError("Unable to verify the recovery key right now.");
       setBusy(false);
     }
   }

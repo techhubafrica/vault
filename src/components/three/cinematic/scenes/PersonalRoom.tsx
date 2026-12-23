@@ -333,8 +333,8 @@ export function PersonalRoom() {
         {reflective ? (
           <MeshReflectorMaterial
             ref={floorMat as never}
-            resolution={256}
-            blur={[100, 28]}
+            resolution={384}
+            blur={[120, 32]}
             mixBlur={0.55}
             mixStrength={9}
             mirror={0.8}

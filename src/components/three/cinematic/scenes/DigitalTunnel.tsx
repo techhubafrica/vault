@@ -279,8 +279,8 @@ export default function DigitalTunnel() {
       <mesh geometry={res.floorGeo} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, BODY_Z]}>
         {reflective ? (
           <MeshReflectorMaterial
-            resolution={256}
-            blur={[120, 32]}
+            resolution={384}
+            blur={[140, 36]}
             mixBlur={0.7}
             mixStrength={11}
             mirror={1}

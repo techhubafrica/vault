@@ -30,19 +30,33 @@ export function OperatorSignIn() {
     setExisting(readOperatorSession());
   }, []);
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    setError("");
     const trimmed = email.trim().toLowerCase();
     if (!EMAIL.test(trimmed) || !password) {
       setError("Enter the operator email and passphrase.");
       return;
     }
-    if (trimmed !== OPERATOR_LOGIN.email || password !== OPERATOR_LOGIN.password) {
-      setError("That email and passphrase don't match the operator login.");
-      return;
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed, password, remember }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        session?: { name: string; email: string };
+      };
+      if (!res.ok || !payload.session) {
+        setError(payload.error ?? "That email and passphrase don't match an active operator.");
+        return;
+      }
+      writeOperatorSession({ name: payload.session.name, email: payload.session.email }, remember);
+      router.push("/admin");
+    } catch {
+      setError("Could not reach the operator authentication service.");
     }
-    writeOperatorSession({ name: OPERATOR_LOGIN.name, email: trimmed }, remember);
-    router.push("/admin");
   }
 
   return (

@@ -1,6 +1,3 @@
-/** localStorage: the visitor chose the simple page. */
-export const SIMPLE_PAGE_KEY = "sv-simple-page";
-
 /**
  * Runs in <head>. The browser must neither put the visitor back where it thinks
  * they were (a pinned journey has no height yet when it tries; we restore the

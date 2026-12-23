@@ -35,29 +35,41 @@ export function SignInForm() {
     const next: Record<string, string> = {};
     if (!EMAIL.test(trimmed)) next.email = "Enter the email on your account.";
     if (!password) next.password = "Enter your master password.";
-    if (!next.email && !next.password && (trimmed !== TEST_LOGIN.email || password !== TEST_LOGIN.password)) {
-      next.form = "That email and master password don't match this preview account.";
-    }
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    const prev = readSession();
-    if (!prev || prev.email !== trimmed) {
-      clearExtraItems();
-      clearVaultFiles();
-    }
     setBusy(true);
     try {
+      const res = await fetch("/api/auth/sign-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed, password, remember }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        session?: { name: string; email: string };
+      };
+      if (!res.ok || !payload.session) {
+        setErrors({ form: payload.error ?? "That email and master password don't match an active vault account." });
+        setBusy(false);
+        return;
+      }
+
+      const prev = readSession();
+      if (!prev || prev.email !== trimmed) {
+        clearExtraItems();
+        clearVaultFiles();
+      }
       const opened = await ensureVault(password, TEST_LOGIN.recovery);
       if (!opened) {
         setErrors({ form: "That master password could not unlock this vault." });
         setBusy(false);
         return;
       }
-      writeSession({ name: nameFromEmail(trimmed), email: trimmed }, remember);
+      writeSession({ name: payload.session.name || nameFromEmail(trimmed), email: payload.session.email }, remember);
       router.push("/vault");
     } catch {
-      setErrors({ form: "The vault could not be unlocked in this browser." });
+      setErrors({ form: "Unable to reach the vault service. Please try again." });
       setBusy(false);
     }
   }
@@ -120,7 +132,7 @@ export function SignInForm() {
             <h1 className="font-display mt-3 text-[2.35rem] font-medium tracking-tight">Welcome back</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted">Use your email and master password to unlock the vault.</p>
             <p className="mt-4 rounded-xl border border-cyan/30 bg-cyan/[0.07] px-3.5 py-3 text-sm leading-relaxed text-soft shadow-[inset_0_1px_0_rgb(255_244_224/0.12)]">
-              Preview account: <span className="font-medium text-ink">{TEST_LOGIN.email}</span> and master password <span className="font-medium text-ink">{TEST_LOGIN.password}</span>. Records stay in this browser.
+              Studio account: <span className="font-medium text-ink">{TEST_LOGIN.email}</span> · master password <span className="font-medium text-ink">{TEST_LOGIN.password}</span>. Changes persist securely in PostgreSQL.
             </p>
 
             <form onSubmit={submit} noValidate className="mt-8 space-y-4">

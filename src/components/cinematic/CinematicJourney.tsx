@@ -30,12 +30,10 @@ export default function CinematicJourney({
   compact,
   stacked,
   finePointer,
-  onExit,
 }: {
   compact: boolean;
   stacked: boolean;
   finePointer: boolean;
-  onExit: () => void;
 }) {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -100,7 +98,7 @@ export default function CinematicJourney({
         >
           Back to the scene · Esc or scroll
         </button>
-        <Hud active={active} progressRef={progress} onJump={goToLabel} onExit={onExit} />
+        <Hud active={active} progressRef={progress} onJump={goToLabel} />
       </div>
     </section>
   );

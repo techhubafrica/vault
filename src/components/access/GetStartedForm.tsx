@@ -56,13 +56,29 @@ export function GetStartedForm() {
     if (!recovery) return;
     setBusy(true);
     try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password: master,
+          recovery,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { error?: string; session?: { name: string; email: string } };
+      if (!res.ok || !payload.session) {
+        setErrors({ saved: payload.error ?? "Could not create your vault account." });
+        setBusy(false);
+        return;
+      }
       clearExtraItems();
       clearVaultFiles();
       await createVault(master, recovery);
-      writeSession({ name: name.trim(), email: email.trim().toLowerCase() });
+      writeSession({ name: payload.session.name, email: payload.session.email }, true);
       router.push("/vault");
     } catch {
-      setErrors({ saved: "The vault could not be created in this browser." });
+      setErrors({ saved: "Unable to reach the vault service. Please try again." });
       setBusy(false);
     }
   }

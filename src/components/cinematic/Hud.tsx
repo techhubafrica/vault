@@ -5,34 +5,20 @@ import { SCENES } from "./config";
 
 /**
  * Persistent journey controls: scene index (jump to any scene), scroll
- * progress, and escape hatches for people who don't want the animated
- * version. Only `active` is React state; progress is written straight to the
- * DOM by the scroll controller.
+ * progress, and a subtle active-chapter telemetry pill. Only `active` is React
+ * state; progress is written straight to the DOM by the scroll controller.
  */
 export function Hud({
   active,
   progressRef,
   onJump,
-  onExit,
 }: {
   active: number;
   progressRef: React.RefObject<HTMLDivElement | null>;
   onJump: (label: string) => void;
-  onExit: () => void;
 }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20">
-      <a
-        href="#after-journey"
-        onClick={(e) => {
-          e.preventDefault();
-          document.getElementById("after-journey")?.scrollIntoView({ behavior: "instant" });
-        }}
-        className="pointer-events-auto absolute left-4 top-20 z-50 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white sr-only focus:not-sr-only"
-      >
-        Skip the animated journey
-      </a>
-
       <nav
         aria-label="Journey scenes"
         className="absolute right-3 top-1/2 hidden -translate-y-1/2 flex-col items-end gap-1 md:flex lg:right-5"
@@ -56,8 +42,8 @@ export function Hud({
             <span
               className={`relative block rounded-full transition-all duration-300 ${
                 i === active
-                  ? "h-2.5 w-2.5 bg-cyan shadow-[0_0_14px_#e4c48a] ring-2 ring-jade/40 ring-offset-2 ring-offset-midnight"
-                  : "h-1.5 w-1.5 bg-muted/60 group-hover:bg-ink"
+                  ? "beacon h-2.5 w-2.5 bg-cyan shadow-[0_0_16px_#e4c48a] ring-2 ring-jade/45 ring-offset-2 ring-offset-midnight"
+                  : "h-1.5 w-1.5 bg-muted/60 group-hover:scale-125 group-hover:bg-ink"
               }`}
             />
           </button>
@@ -72,28 +58,23 @@ export function Hud({
         />
       </div>
 
-      <div className="absolute right-3 top-[4.5rem] md:hidden">
+      <div className="absolute right-3 top-[4.5rem] md:bottom-5 md:right-5 md:top-auto lg:right-6">
         <AnimatePresence mode="wait">
-          <motion.span
+          <motion.div
             key={active}
-            initial={{ opacity: 0, y: -6 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={{ duration: 0.2 }}
-            className="block rounded-full border border-line bg-midnight/70 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-cyan backdrop-blur"
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="flex items-center gap-2.5 rounded-full border border-cyan/25 bg-midnight/70 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-cyan shadow-[0_12px_34px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgb(255_244_224/0.14)] backdrop-blur-md md:text-[11px]"
           >
-            {active + 1}/{SCENES.length} · {SCENES[active]?.title}
-          </motion.span>
+            <span className="h-1.5 w-1.5 rounded-full bg-jade shadow-[0_0_8px_#9ec9b8]" aria-hidden="true" />
+            <span>
+              {String(active + 1).padStart(2, "0")}/{String(SCENES.length).padStart(2, "0")} · {SCENES[active]?.title}
+            </span>
+          </motion.div>
         </AnimatePresence>
       </div>
-
-      <button
-        type="button"
-        onClick={onExit}
-        className="pointer-events-auto absolute bottom-4 right-4 hidden rounded-full border border-line bg-midnight/60 px-4 py-2 text-xs text-muted shadow-[0_10px_30px_-10px_rgba(0,0,0,0.8)] backdrop-blur-md transition hover:border-cyan/40 hover:text-ink md:block lg:right-6"
-      >
-        Switch to simple page
-      </button>
     </div>
   );
 }
